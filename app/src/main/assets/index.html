@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Cup Hunt</title>
+<style>
+:root{--felt:#0e5a47;--felt2:#073b2e;--tin:#e4553b;--tin2:#ff8a5c;--gold:#ffc83d;--ink:#1d1409;--cream:#fff3d6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--felt2);color:var(--cream);font-family:Georgia,"Times New Roman",serif}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 30%,var(--felt) 0,var(--felt2) 75%)}
+.screen.on{display:flex}
+h1{font-size:clamp(40px,12vw,68px);margin:0 0 10px;font-style:italic;letter-spacing:-1px;color:var(--gold);text-shadow:0 4px 0 #0007;text-align:center;line-height:1}
+h2{margin:0 0 8px;font-size:30px;font-style:italic;color:var(--gold)}
+.sub{opacity:.75;margin:-4px 0 10px;font-size:16px}
+button.b{width:min(80vw,340px);padding:15px 18px;font:700 21px Georgia,serif;border:0;border-radius:14px;background:var(--cream);color:var(--ink);box-shadow:0 5px 0 #b9a36d;display:flex;justify-content:space-between;align-items:center}
+button.b small{font:400 15px Georgia,serif;opacity:.65}
+button.b:active{transform:translateY(4px);box-shadow:0 1px 0 #b9a36d}
+button.b.go{background:var(--gold);box-shadow:0 5px 0 #b3860c}
+button.b.quit{background:transparent;color:var(--cream);box-shadow:inset 0 0 0 2px #fff5;}
+.row{width:min(88vw,380px);display:flex;flex-direction:column;gap:6px;font-size:17px}
+.row label{display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--gold);height:30px}
+select{font:18px Georgia,serif;padding:10px;border-radius:10px;border:0;background:var(--cream);color:var(--ink)}
+.tog{flex-direction:row;justify-content:space-between;align-items:center}
+.tog input{width:26px;height:26px;accent-color:var(--gold)}
+.file{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.file .pill{padding:10px 14px;border-radius:10px;background:var(--cream);color:var(--ink);font-weight:700;font-size:16px}
+.file .name{opacity:.8;font-size:14px;word-break:break-all}
+#game{padding:0;justify-content:flex-start;gap:0}
+#hud{width:100%;display:flex;justify-content:space-between;align-items:center;padding:max(10px,env(safe-area-inset-top)) 14px 8px;font-size:18px;z-index:5}
+#hud button{border:0;background:#0006;color:var(--cream);font:700 18px Georgia,serif;padding:8px 14px;border-radius:10px}
+#msg{height:34px;font-size:22px;font-style:italic;color:var(--gold);text-align:center}
+#stage{position:relative;flex:1;width:100%;transition:transform .7s cubic-bezier(.6,0,.3,1)}
+#stage.flip{transform:rotate(180deg)}
+.cw{position:absolute;left:0;top:0;transition:transform calc(var(--t,400ms)) ease-in-out,width .35s,height .35s,opacity .35s}
+.q-high .cw{filter:drop-shadow(0 8px 5px #0008)}
+.q-med .cw{filter:drop-shadow(0 4px 2px #0007)}
+.q-low .cw,.q-low #stage{transition-duration:0s!important;filter:none}
+.cup{position:absolute;inset:0;z-index:2;transition:transform .3s ease-out;clip-path:polygon(14% 0,86% 0,100% 100%,0 100%);background:linear-gradient(90deg,#b23a25,var(--tin2) 38%,var(--tin) 60%,#a3301e)}
+.cup::before{content:"";position:absolute;left:0;right:0;top:0;height:12%;background:var(--cream);opacity:.9}
+.cup::after{content:"";position:absolute;left:0;right:0;top:46%;height:14%;background:var(--gold);opacity:.85}
+.cup.up{transform:translateY(-72%)}
+.ball{position:absolute;z-index:1;left:50%;bottom:3%;width:42%;aspect-ratio:1;margin-left:-21%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c8,var(--gold) 45%,#d18a00)}
+.q-high .ball{box-shadow:0 0 14px #ffd54f}
+#over{position:absolute;inset:0;background:#000a;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:10}
+#over.on{display:flex}
+</style></head><body class="q-high">
+
+<div id="menu" class="screen on">
+  <h1>Cup Hunt</h1><p class="sub">Keep your eye on the ball.</p>
+  <button class="b go" onclick="show('diff')">Start</button>
+  <button class="b" onclick="show('settings')">Settings</button>
+  <button class="b quit" onclick="quitApp()">Quit</button>
+</div>
+
+<div id="diff" class="screen">
+  <h2>Pick a difficulty</h2>
+  <button class="b" onclick="startGame('easy')">Easy <small>3 cups</small></button>
+  <button class="b" onclick="startGame('normal')">Normal <small>4 cups</small></button>
+  <button class="b" onclick="startGame('hard')">Hard <small>5 cups, flips</small></button>
+  <button class="b" onclick="startGame('insane')">Insane <small>10+ cups</small></button>
+  <button class="b quit" onclick="show('menu')">Back</button>
+</div>
+
+<div id="settings" class="screen">
+  <h2>Settings</h2>
+  <div class="row"><label>Master volume <span id="vm"></span></label><input type="range" id="master" min="0" max="100"></div>
+  <div class="row"><label>Music volume <span id="vmu"></span></label><input type="range" id="music" min="0" max="100"></div>
+  <div class="row"><label>Effects volume <span id="vs"></span></label><input type="range" id="sfx" min="0" max="100"></div>
+  <div class="row"><label>Graphics quality</label>
+    <select id="quality"><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></div>
+  <div class="row tog"><label style="width:100%">Vibration <input type="checkbox" id="vib"></label></div>
+  <div class="row"><label>Start-of-game music (MP3)</label>
+    <div class="file"><label class="pill" for="mp3">Choose file</label><span class="pill" id="rm" onclick="removeMusic()">Remove</span><span class="name" id="mname"></span></div>
+    <input type="file" id="mp3" accept="audio/mpeg,audio/*,.mp3" hidden></div>
+  <button class="b go" onclick="show('menu')">Done</button>
+</div>
+
+<div id="game" class="screen">
+  <div id="hud"><button onclick="exitGame()">Menu</button><span id="info"></span><span id="score"></span></div>
+  <div id="msg"></div>
+  <div id="stage"></div>
+  <div id="over"><h2 id="overT"></h2><p id="overS" class="sub"></p>
+    <button class="b go" onclick="startGame(G.diff)">Try again</button>
+    <button class="b" onclick="exitGame()">Menu</button></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rnd=n=>Math.floor(Math.random()*n);
+const DIFF={
+  easy:  {n:3, speed:520,swaps:6, flip:0,lift:0,add:0,label:'Easy'},
+  normal:{n:4, speed:430,swaps:8, flip:0,lift:0,add:0,label:'Normal'},
+  hard:  {n:5, speed:340,swaps:10,flip:1,lift:1,add:0,label:'Hard'},
+  insane:{n:10,speed:240,swaps:14,flip:1,lift:1,add:1,label:'Insane'}
+};
+const MAX_CUPS=40;
+
+/* ---------- settings ---------- */
+let S={master:80,music:60,sfx:80,quality:'high',vib:true,musicName:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem('cupset')||'{}'))}catch(e){}
+function save(){try{localStorage.setItem('cupset',JSON.stringify(S))}catch(e){}}
+const music=new Audio();music.loop=true;
+function applyVol(){music.volume=Math.min(1,S.master/100*S.music/100)}
+function applyQuality(){document.body.className='q-'+S.quality}
+function syncSettingsUI(){
+  $('master').value=S.master;$('music').value=S.music;$('sfx').value=S.sfx;
+  $('vm').textContent=S.master+'%';$('vmu').textContent=S.music+'%';$('vs').textContent=S.sfx+'%';
+  $('quality').value=S.quality;$('vib').checked=S.vib;
+  $('mname').textContent=S.musicName||'No file chosen';
+}
+['master','music','sfx'].forEach(k=>$(k).addEventListener('input',e=>{S[k]=+e.target.value;save();applyVol();syncSettingsUI()}));
+$('quality').addEventListener('change',e=>{S.quality=e.target.value;save();applyQuality()});
+$('vib').addEventListener('change',e=>{S.vib=e.target.checked;save()});
+
+/* ---------- mp3 storage (IndexedDB) ---------- */
+function db(){return new Promise((res,rej)=>{const r=indexedDB.open('cuphunt',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idb(mode,fn){const d=await db();return new Promise((res,rej)=>{const t=d.transaction('f',mode);const rq=fn(t.objectStore('f'));t.oncomplete=()=>res(rq&&rq.result);t.onerror=()=>rej(t.error)})}
+let musicURL=null;
+async function loadMusic(){
+  try{const b=await idb('readonly',s=>s.get('mp3'));
+    if(musicURL){URL.revokeObjectURL(musicURL);musicURL=null}
+    if(b){musicURL=URL.createObjectURL(b);music.src=musicURL}else{music.removeAttribute('src');music.load()}
+  }catch(e){}
+}
+$('mp3').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{await idb('readwrite',s=>s.put(f,'mp3'));S.musicName=f.name;save();await loadMusic()}catch(err){S.musicName='Could not save that file'}
+  syncSettingsUI();e.target.value='';
+});
+async function removeMusic(){try{await idb('readwrite',s=>s.delete('mp3'))}catch(e){}S.musicName='';save();await loadMusic();syncSettingsUI()}
+
+/* ---------- sfx ---------- */
+let ac;
+function tone(f,d,type,v){
+  if(!S.sfx||!S.master)return;
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=f;
+    const vol=Math.max(.0002,(v||.3)*S.master/100*S.sfx/100);
+    g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}
+}
+const vibe=p=>{if(S.vib)try{navigator.vibrate(p)}catch(e){}};
+
+/* ---------- navigation ---------- */
+let cur='menu';
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));cur=id;if(id==='settings')syncSettingsUI()}
+function quitApp(){if(window.Android)Android.quit();else window.close()}
+window.onBack=()=>{if(cur==='menu')return 'exit';if(cur==='game')exitGame();else show('menu');return 'ok'};
+window.onPause=()=>{try{music.pause()}catch(e){}};
+
+/* ---------- game ---------- */
+let G={gen:0};
+const st=$('stage');
+let chain=Promise.resolve(),pending=0;
+function enqueue(fn){const g=G.gen;pending++;chain=chain.then(()=>g===G.gen?fn(g):0).catch(console.error).then(()=>{pending--});return chain}
+const best=d=>+(localStorage.getItem('cupbest_'+d)||0);
+
+function startGame(diff){
+  G={gen:G.gen+1,diff,cfg:DIFF[diff],score:0,round:0,phase:'idle',cups:[],timer:null};
+  chain=Promise.resolve();pending=0;
+  $('over').classList.remove('on');
+  show('game');
+  if(music.src){music.currentTime=0;applyVol();music.play().catch(()=>{})}
+  nextRound();
+}
+function stopTimer(){if(G.timer){clearInterval(G.timer);G.timer=null}}
+function exitGame(){G.gen++;stopTimer();chain=Promise.resolve();pending=0;try{music.pause()}catch(e){};st.innerHTML='';st.classList.remove('flip');show('menu')}
+function updateHud(){$('info').textContent=G.cfg.label+' · '+G.cups.length+' cups';$('score').textContent='Score '+G.score+' (best '+best(G.diff)+')'}
+
+function layout(n){
+  const W=st.clientWidth,H=st.clientHeight;let b=null;
+  for(let c=1;c<=n;c++){const r=Math.ceil(n/c);const s=Math.min(W/c,H/r);if(!b||s>b.s)b={c,r,s}}
+  const size=Math.min(b.s*.86,170),pos=[];
+  for(let i=0;i<n;i++){const row=Math.floor(i/b.c),inRow=row===b.r-1?n-row*b.c:b.c,col=i%b.c;
+    pos.push({x:(W-inRow*b.s)/2+col*b.s+b.s/2,y:(H-b.r*b.s)/2+row*b.s+b.s/2})}
+  return {pos,size};
+}
+function render(){
+  const L=layout(G.cups.length),w=L.size*.82,h=L.size;
+  G.cups.forEach(c=>{const p=L.pos[c.slot];
+    c.el.style.width=w+'px';c.el.style.height=h+'px';
+    c.el.style.transform='translate('+(p.x-w/2)+'px,'+(p.y-h/2)+'px)'});
+  st.style.setProperty('--t',G.cfg.speed+'ms');updateHud();
+}
+function makeCup(slot,hasBall){
+  const el=document.createElement('div');el.className='cw';el.style.opacity=0;
+  el.innerHTML=(hasBall?'<div class="ball"></div>':'')+'<div class="cup"></div>';
+  const c={slot,ball:hasBall,el,cup:el.querySelector('.cup')};
+  el.addEventListener('pointerdown',()=>pick(c));
+  st.appendChild(el);return c;
+}
+const lift=(c,up)=>c.cup.classList.toggle('up',up);
+const say=t=>$('msg').textContent=t;
+
+async function nextRound(){
+  const g=G.gen;G.round++;G.phase='intro';stopTimer();
+  st.classList.remove('flip');st.innerHTML='';G.cups=[];
+  const n=G.cfg.n,ballAt=rnd(n);
+  for(let i=0;i<n;i++)G.cups.push(makeCup(i,i===ballAt));
+  render();await sleep(30);G.cups.forEach(c=>c.el.style.opacity=1);
+  say('Watch the ball…');await sleep(600);if(g!==G.gen)return;
+  const bc=G.cups[ballAt];lift(bc,true);tone(520,.15);await sleep(1100);if(g!==G.gen)return;
+  lift(bc,false);await sleep(500);if(g!==G.gen)return;
+  say('Shuffling!');G.phase='shuffle';
+  const count=Math.min(G.cfg.swaps+(G.round-1)*2,G.cfg.swaps*3);
+  const pairs=G.cfg.n>=10?2:1;
+  for(let i=0;i<count;i++)enqueue(()=>swapStep(pairs));
+  enqueue(()=>{G.phase='pick';say('Where is the ball?')});
+  startTimer();
+}
+async function swapStep(pairs){
+  const n=G.cups.length,slots=[...Array(n).keys()].sort(()=>Math.random()-.5);
+  for(let p=0;p<pairs&&slots.length>=2;p++){
+    const a=G.cups.find(c=>c.slot===slots.pop()),b=G.cups.find(c=>c.slot===slots.pop());
+    const t=a.slot;a.slot=b.slot;b.slot=t;
+  }
+  render();tone(200+rnd(120),.08,'triangle',.15);await sleep(G.cfg.speed+40);
+}
+function startTimer(){
+  stopTimer();const g=G.gen,cfg=G.cfg;
+  G.timer=setInterval(()=>{
+    if(g!==G.gen||G.phase==='done'||G.phase==='intro'){return}
+    if(cfg.flip&&rnd(3)===0){st.classList.toggle('flip');tone(330,.25,'sawtooth',.2);vibe(40)}
+    if(cfg.lift&&rnd(10)===0)enqueue(liftAndScramble);
+    if(cfg.add&&rnd(10)===0)enqueue(addCups);
+  },5000);
+}
+async function liftAndScramble(g){
+  const prev=G.phase;G.phase='shuffle';say('Peek!');
+  G.cups.forEach(c=>lift(c,true));tone(660,.3,'square',.2);vibe(60);await sleep(1300);if(g!==G.gen)return;
+  G.cups.forEach(c=>lift(c,false));await sleep(450);if(g!==G.gen)return;
+  const n=G.cups.length,perm=[...Array(n).keys()].sort(()=>Math.random()-.5);
+  say('Everyone swaps!');G.cups.forEach((c,i)=>c.slot=perm[i]);render();
+  for(let i=0;i<3;i++)tone(240+i*60,.1,'triangle',.2);
+  await sleep(G.cfg.speed+250);
+  G.phase=prev==='done'?'done':'pick';say('Where is the ball?');
+}
+async function addCups(g){
+  const room=Math.min(10,MAX_CUPS-G.cups.length);if(room<=0)return;
+  say('+'+room+' more cups!');tone(880,.2,'square',.2);vibe(80);
+  const n=G.cups.length;
+  for(let i=0;i<room;i++)G.cups.push(makeCup(n+i,false));
+  render();await sleep(30);G.cups.forEach(c=>c.el.style.opacity=1);await sleep(450);
+  for(let i=0;i<4;i++){if(g!==G.gen)return;await swapStep(2)}
+  say('Where is the ball?');
+}
+function pick(c){
+  if(G.phase!=='pick'||pending>0)return;
+  G.phase='done';stopTimer();lift(c,true);
+  const g=G.gen;
+  if(c.ball){
+    G.score++;if(G.score>best(G.diff))try{localStorage.setItem('cupbest_'+G.diff,G.score)}catch(e){}
+    say('Found it!');[523,659,784].forEach((f,i)=>setTimeout(()=>tone(f,.2,'triangle',.3),i*110));vibe([40,40,80]);updateHud();
+    setTimeout(()=>{if(g===G.gen)nextRound()},1500);
+  }else{
+    say('Wrong cup!');tone(150,.5,'sawtooth',.3);vibe(300);
+    setTimeout(()=>{if(g!==G.gen)return;const bc=G.cups.find(x=>x.ball);lift(bc,true)},700);
+    setTimeout(()=>{if(g!==G.gen)return;$('overT').textContent='Round over';
+      $('overS').textContent='You found '+G.score+' in a row on '+G.cfg.label+'.';$('over').classList.add('on')},2200);
+  }
+}
+window.addEventListener('resize',()=>{if(G.cups&&G.cups.length)render()});
+
+applyQuality();applyVol();syncSettingsUI();loadMusic();
+</script></body></html>
